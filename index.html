@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DUNGEON SURGE</title>
+<style>
+:root {
+  --bg:       #0d0d12;
+  --bg2:      #11111a;
+  --panel:    #14141f;
+  --border:   #252538;
+  --accent:   #e85a1a;
+  --accent2:  #f0a500;
+  --rare:     #3d8bff;
+  --epic:     #a03df0;
+  --legendary:#f0c000;
+  --hp:       #d94040;
+  --gold:     #d4900a;
+  --text:     #dddde8;
+  --text2:    #6666888;
+  --common:   #666680;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);}
+body{font-family:'Courier New',monospace;color:var(--text);cursor:default;}
+
+/* ===== ÉCRAN TITRE ===== */
+#screen-title{
+  position:fixed;inset:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:var(--bg);
+  z-index:10;
+}
+.title-ascii{
+  font-size:clamp(0.85rem,1.5vw,1rem);
+  color:var(--accent);
+  text-align:center;
+  line-height:1.2;
+  letter-spacing:0.05em;
+  text-shadow:0 0 20px rgba(232,90,26,0.6);
+  margin-bottom:2rem;
+  white-space:pre;
+}
+.title-sub{
+  font-size:clamp(0.68rem,0.8vw,1.02rem);
+  color:var(--text2);
+  letter-spacing:0.4em;
+  text-transform:uppercase;
+  margin-bottom:3rem;
+}
+.menu-btns{display:flex;flex-direction:column;gap:12px;align-items:center;}
+.btn{
+  font-family:'Courier New',monospace;
+  font-size:clamp(0.85rem,0.9vw,1.19rem);
+  padding:0.8em 3em;
+  background:transparent;
+  border:1px solid var(--accent);
+  color:var(--accent);
+  cursor:pointer;
+  letter-spacing:0.15em;
+  text-transform:uppercase;
+  transition:all 0.15s;
+  min-width:200px;
+}
+.btn:hover{background:var(--accent);color:#000;}
+.btn-dim{border-color:var(--border);color:var(--text2);}
+.btn-dim:hover{background:var(--border);color:var(--text);}
+
+/* ===== LAYOUT JEU ===== */
+#screen-game{
+  position:fixed;inset:0;
+  display:none;
+  grid-template-columns:1fr;
+  grid-template-rows:48px 1fr;
+}
+#screen-game.active{display:grid;}
+
+/* ===== HEADER ===== */
+.hdr{
+  grid-column:1/-1;
+  background:var(--panel);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:20px;padding:0 16px;
+  z-index:10;position:relative;
+}
+.hdr-logo{font-size:1.02rem;color:var(--accent);letter-spacing:0.2em;white-space:nowrap;}
+.hdr-wave{display:flex;flex-direction:column;align-items:center;}
+.hdr-wave-lbl{font-size:0.59rem;color:var(--text2);letter-spacing:0.2em;}
+.hdr-wave-num{font-size:0.85rem;color:var(--accent2);}
+.hdr-hp{flex:1;max-width:280px;}
+.hdr-hp-lbl{font-size:0.59rem;color:var(--text2);display:flex;justify-content:space-between;margin-bottom:3px;}
+.hdr-hp-bar{height:10px;background:#1a0808;border:1px solid #2a1010;overflow:hidden;}
+.hdr-hp-fill{height:100%;background:var(--hp);transition:width 0.3s;position:relative;}
+.hdr-hp-fill::after{content:'';position:absolute;top:0;left:0;right:0;height:40%;background:rgba(255,255,255,0.12);}
+.hdr-gold{font-size:1.02rem;color:var(--gold);margin-left:auto;white-space:nowrap;}
+.hdr-score{font-size:0.85rem;color:var(--text2);white-space:nowrap;}
+
+/* Bouton lancer vague */
+.btn-launch{
+  font-family:'Courier New',monospace;
+  font-size:0.65rem;letter-spacing:0.12em;
+  padding:0.3em 1.2em;
+  background:transparent;
+  border:1px solid var(--accent2);
+  color:var(--accent2);
+  cursor:pointer;
+  transition:all 0.15s;
+  white-space:nowrap;
+  animation:pulse-btn 1.2s ease-in-out infinite;
+}
+.btn-launch:hover{ background:var(--accent2); color:#000; animation:none; }
+@keyframes pulse-btn{
+  0%,100%{ box-shadow:0 0 0 0 rgba(240,165,0,0.4); }
+  50%{ box-shadow:0 0 0 6px rgba(240,165,0,0); }
+}
+
+/* ===== PANNEAUX GLISSANTS ===== */
+.panel{
+  position:fixed;top:48px;bottom:0;
+  width:220px;
+  background:var(--panel);
+  padding:12px;overflow-y:auto;
+  transition:transform 0.3s cubic-bezier(0.4,0,0.2,1);
+  z-index:20;
+}
+.panel-left{ left:0; border-right:1px solid var(--border); transform:translateX(-220px); }
+.panel-left.open{ transform:translateX(0); }
+.panel-r{ right:0; border-left:1px solid var(--border); transform:translateX(220px); }
+.panel-r.open{ transform:translateX(0); }
+
+/* Onglets sur le bord */
+.panel-tab{
+  position:fixed;
+  top:60px;
+  width:60px;height:28px;
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:0 8px 8px 0;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;z-index:21;
+  transition:all 0.3s cubic-bezier(0.4,0,0.2,1);
+  font-size:0.48rem;color:var(--text2);
+  letter-spacing:0.12em;text-transform:uppercase;
+  user-select:none;writing-mode:horizontal-tb;
+}
+.panel-tab:hover{background:var(--border);color:var(--text);border-color:var(--accent);}
+.tab-left{ left:0; border-left:none; border-radius:0 8px 8px 0; }
+.tab-left.open{ left:220px; }
+.tab-right{ right:0; border-right:none; border-radius:8px 0 0 8px; }
+.tab-right.open{ right:220px; }
+.tab-build{ right:0; top:98px; border-right:none; border-radius:8px 0 0 8px; }
+.tab-build.open{ right:220px; }
+.tab-build.build-active{ border-color:var(--accent2); color:var(--accent2); }
+
+/* Panneau construction */
+.panel-build{ right:0; border-left:1px solid var(--border); transform:translateX(220px); }
+.panel-build.open{ transform:translateX(0); }
+
+/* Items construction dans le panneau */
+.build-item{
+  display:flex;align-items:center;gap:10px;
+  padding:8px 10px;margin-bottom:6px;
+  background:var(--bg);border:1px solid var(--border);
+  cursor:pointer;transition:all 0.15s;
+}
+.build-item:hover{ border-color:var(--accent);background:rgba(232,90,26,0.08); }
+.build-item.selected{ border-color:var(--accent2);background:rgba(240,165,0,0.1); }
+.build-item.disabled{ opacity:0.35;cursor:not-allowed; }
+.build-item.disabled:hover{ border-color:var(--border);background:var(--bg); }
+.build-icon{ font-size:1.3rem;flex-shrink:0; }
+.build-info{ flex:1; }
+.build-name{ font-size:0.61rem;color:var(--text); }
+.build-cost{ font-size:0.54rem;color:var(--gold); }
+.build-desc{ font-size:0.48rem;color:var(--text2);margin-top:2px; }
+.build-phase-hint{
+  font-size:0.51rem;color:var(--text2);
+  padding:6px 0;border-top:1px solid var(--border);
+  margin-top:8px;line-height:1.8;
+}
+.build-phase-hint.active-phase{ color:var(--accent2); }
+.tab-powers{ left:0; top:98px; border-left:none; border-radius:0 8px 8px 0; }
+.tab-powers.open{ left:220px; }
+
+/* Panneau pouvoirs */
+.panel-powers{ left:0; border-right:1px solid var(--border); transform:translateX(-220px); }
+.panel-powers.open{ transform:translateX(0); }
+
+/* Chips pouvoirs */
+.power-chip{
+  display:flex;align-items:flex-start;gap:7px;
+  padding:6px 7px;margin-bottom:5px;
+  background:var(--bg);border:1px solid var(--border);
+  font-size:0.59rem;transition:border-color 0.15s;
+}
+.power-chip.common{border-color:var(--common);}
+.power-chip.rare{border-color:var(--rare);}
+.power-chip.epic{border-color:var(--epic);}
+.power-chip.legendary{border-color:var(--legendary);animation:lglow 2s ease-in-out infinite;}
+.power-chip-icon{font-size:1.1rem;flex-shrink:0;margin-top:1px;}
+.power-chip-name{color:var(--text);margin-bottom:2px;font-size:0.61rem;}
+.power-chip-desc{color:var(--text2);font-size:0.51rem;line-height:1.6;}
+.power-chip-rarity{font-size:0.48rem;letter-spacing:0.15em;text-transform:uppercase;margin-bottom:2px;}
+.power-chip.common .power-chip-rarity{color:var(--common);}
+.power-chip.rare .power-chip-rarity{color:var(--rare);}
+.power-chip.epic .power-chip-rarity{color:var(--epic);}
+.power-chip.legendary .power-chip-rarity{color:var(--legendary);}
+
+/* ===== PANNEAUX contenu ===== */
+.panel-title{font-size:0.65rem;color:var(--text2);letter-spacing:0.2em;text-transform:uppercase;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border);}
+
+/* Stats */
+.stat-row{display:flex;justify-content:space-between;padding:4px 0;font-size:0.65rem;border-bottom:1px solid rgba(37,37,56,0.5);}
+.stat-lbl{color:var(--text2);}
+.stat-val{color:var(--text);}
+.stat-val.up{color:var(--accent2);}
+
+/* Reliques */
+.relic-list{display:flex;flex-direction:column;gap:5px;margin-top:4px;}
+.relic-chip{
+  display:flex;align-items:center;gap:7px;
+  padding:5px 7px;
+  background:var(--bg);border:1px solid var(--border);
+  font-size:0.59rem;cursor:help;transition:border-color 0.15s;
+}
+.relic-chip:hover{border-color:var(--accent);}
+.relic-chip.rare{border-color:var(--rare);}
+.relic-chip.epic{border-color:var(--epic);}
+.relic-chip.legendary{border-color:var(--legendary);animation:lglow 2s ease-in-out infinite;}
+@keyframes lglow{0%,100%{box-shadow:0 0 4px rgba(240,192,0,0.3);}50%{box-shadow:0 0 12px rgba(240,192,0,0.7);}}
+.relic-icon{font-size:1rem;flex-shrink:0;}
+.relic-info{}
+.relic-name{color:var(--text);margin-bottom:1px;}
+.relic-desc{color:var(--text2);font-size:0.51rem;}
+
+/* Log */
+.log-list{display:flex;flex-direction:column;gap:3px;max-height:200px;overflow-y:auto;}
+.log-entry{font-size:0.54rem;color:var(--text2);padding:2px 0;border-bottom:1px solid rgba(37,37,56,0.3);line-height:1.5;}
+.log-entry.good{color:#4aaa55;}
+.log-entry.bad{color:var(--hp);}
+.log-entry.gold{color:var(--gold);}
+.log-entry.power{color:var(--epic);}
+
+/* ===== ARÈNE CANVAS ===== */
+.arena{background:var(--bg2);position:relative;overflow:hidden;}
+#gameCanvas{display:block;width:100%;height:100%;}
+
+/* Barre de progression vague */
+.wave-prog{
+  position:absolute;bottom:0;left:0;right:0;height:3px;
+  background:rgba(255,255,255,0.05);
+}
+.wave-prog-fill{height:100%;background:var(--accent);transition:width 0.1s;width:0%;}
+
+/* ===== OVERLAY SHOP ===== */
+#overlay-shop{
+  display:none;position:fixed;inset:0;
+  background:rgba(5,5,20,0.96);
+  z-index:50;align-items:center;justify-content:center;flex-direction:column;
+}
+#overlay-shop.active{display:flex;}
+.shop-bg{
+  display:flex;flex-direction:column;align-items:center;gap:16px;
+  padding:30px 24px;
+  background:var(--panel);
+  border:1px solid var(--border);
+  min-width:600px;max-width:90vw;
+  position:relative;
+}
+.shop-title{
+  font-size:clamp(0.9rem,2vw,1.3rem);
+  color:var(--accent2);letter-spacing:0.25em;
+  text-shadow:0 0 20px rgba(240,165,0,0.4);
+}
+.shop-wave{ font-size:0.65rem;color:var(--text2);letter-spacing:0.1em; }
+.shop-cards{ display:flex;gap:14px;flex-wrap:wrap;justify-content:center; }
+.shop-card{
+  background:var(--bg);border:1px solid var(--border);
+  padding:18px 14px;width:170px;cursor:pointer;
+  transition:transform 0.2s,box-shadow 0.2s;
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+  animation:pcard-in 0.3s ease backwards;
+}
+.shop-card:nth-child(1){animation-delay:0.05s;}
+.shop-card:nth-child(2){animation-delay:0.12s;}
+.shop-card:nth-child(3){animation-delay:0.19s;}
+.shop-card:hover{transform:translateY(-5px);}
+.shop-card.common{ border-color:var(--common); }
+.shop-card.common:hover{ box-shadow:0 6px 18px rgba(100,100,120,0.3); }
+.shop-card.rare{ border-color:var(--rare); }
+.shop-card.rare:hover{ box-shadow:0 6px 18px rgba(61,139,255,0.4); }
+.shop-card.epic{ border-color:var(--epic); }
+.shop-card.epic:hover{ box-shadow:0 6px 18px rgba(160,61,240,0.4); }
+.shop-card.legendary{ border-color:var(--legendary); }
+.shop-card.legendary:hover{ box-shadow:0 6px 22px rgba(240,192,0,0.5); }
+.shop-card.sold{ opacity:0.35;cursor:not-allowed;pointer-events:none; }
+.shop-card.cant-afford{ opacity:0.5;cursor:not-allowed; }
+.shop-card-rarity{ font-size:0.48rem;letter-spacing:0.2em;text-transform:uppercase; }
+.shop-card.common .shop-card-rarity{ color:var(--common); }
+.shop-card.rare .shop-card-rarity{ color:var(--rare); }
+.shop-card.epic .shop-card-rarity{ color:var(--epic); }
+.shop-card.legendary .shop-card-rarity{ color:var(--legendary); }
+.shop-card-icon{ font-size:2rem; }
+.shop-card-name{ font-size:0.7rem;color:var(--text);text-align:center;line-height:1.4; }
+.shop-card-desc{ font-size:0.5rem;color:var(--text2);text-align:center;line-height:1.6; }
+.shop-card-price{
+  margin-top:6px;font-size:0.65rem;color:var(--gold);
+  border:1px solid var(--gold);padding:3px 10px;
+}
+.shop-card.sold .shop-card-price{ color:var(--text2);border-color:var(--border); }
+.shop-gold{
+  font-size:0.85rem;color:var(--gold);
+  padding:6px 16px;border:1px solid rgba(212,144,10,0.3);
+}
+.shop-exit-btn{
+  font-family:'Courier New',monospace;font-size:0.65rem;
+  padding:0.5em 2em;background:transparent;
+  border:1px solid var(--border);color:var(--text2);
+  cursor:pointer;letter-spacing:0.1em;transition:all 0.15s;margin-top:6px;
+}
+.shop-exit-btn:hover{ border-color:var(--accent);color:var(--accent); }
+@keyframes pcard-in{from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:translateY(0);}}
+
+/* ===== OVERLAY GAME OVER ===== */
+#overlay-gameover{
+  display:none;position:fixed;inset:0;
+  background:rgba(0,0,0,0.92);
+  z-index:100;align-items:center;justify-content:center;flex-direction:column;gap:14px;
+}
+#overlay-gameover.active{display:flex;}
+.go-title{font-size:clamp(1rem,3vw,2rem);color:var(--hp);letter-spacing:0.2em;}
+.go-wave{font-size:1.02rem;color:var(--text2);}
+.go-wave span{color:var(--accent2);}
+.go-save{
+  margin-top:10px;
+  background:var(--bg2);border:1px solid var(--border);
+  padding:12px 16px;max-width:420px;width:90%;
+}
+.go-save-lbl{font-size:0.65rem;color:var(--text2);margin-bottom:6px;letter-spacing:0.1em;}
+.go-save-code{
+  font-family:'Courier New',monospace;font-size:0.54rem;
+  color:var(--accent2);word-break:break-all;line-height:1.6;
+  user-select:all;cursor:text;
+}
+.go-btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+
+/* ===== OVERLAY LOAD ===== */
+#overlay-load{
+  display:none;position:fixed;inset:0;
+  background:rgba(0,0,0,0.9);
+  z-index:100;align-items:center;justify-content:center;flex-direction:column;gap:14px;
+}
+#overlay-load.active{display:flex;}
+.load-title{font-size:1.19rem;color:var(--text);letter-spacing:0.2em;}
+.load-input{
+  font-family:'Courier New',monospace;font-size:0.65rem;
+  background:var(--bg2);border:1px solid var(--border);
+  color:var(--accent2);padding:10px 14px;width:90%;max-width:500px;
+  outline:none;word-break:break-all;resize:vertical;min-height:80px;
+}
+.load-input:focus{border-color:var(--accent);}
+.load-err{font-size:0.65rem;color:var(--hp);display:none;}
+.load-err.active{display:block;}
+
+/* Scrollbar minimaliste */
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border);}
+</style>
+</head>
+<body>
+
+<!-- ===== ÉCRAN TITRE ===== -->
+<div id="screen-title">
+  <pre class="title-ascii">
+██████╗ ██╗   ██╗███╗   ██╗ ██████╗ ███████╗ ██████╗ ███╗   ██╗
+██╔══██╗██║   ██║████╗  ██║██╔════╝ ██╔════╝██╔═══██╗████╗  ██║
+██║  ██║██║   ██║██╔██╗ ██║██║  ███╗█████╗  ██║   ██║██╔██╗ ██║
+██║  ██║██║   ██║██║╚██╗██║██║   ██║██╔══╝  ██║   ██║██║╚██╗██║
+██████╔╝╚██████╔╝██║ ╚████║╚██████╔╝███████╗╚██████╔╝██║ ╚████║
+╚═════╝  ╚═════╝ ╚═╝  ╚═══╝ ╚═════╝ ╚══════╝ ╚═════╝ ╚═╝  ╚═══╝
+███████╗██╗   ██╗██████╗  ██████╗ ███████╗
+██╔════╝██║   ██║██╔══██╗██╔════╝ ██╔════╝
+███████╗██║   ██║██████╔╝██║  ███╗█████╗
+╚════██║██║   ██║██╔══██╗██║   ██║██╔══╝
+███████║╚██████╔╝██║  ██║╚██████╔╝███████╗
+╚══════╝ ╚═════╝ ╚═╝  ╚═╝ ╚═════╝ ╚══════╝</pre>
+  <div class="title-sub">defend · loot · survive · repeat</div>
+  <div class="menu-btns">
+    <button class="btn" onclick="startGame()">▶ NOUVELLE PARTIE</button>
+    <button class="btn btn-dim" onclick="showLoad()">⟳ CHARGER SAUVEGARDE</button>
+  </div>
+</div>
+
+<!-- ===== JEU ===== -->
+<div id="screen-game">
+  <!-- Header -->
+  <div class="hdr">
+    <div class="hdr-logo">DUNGEON SURGE</div>
+    <div class="hdr-wave">
+      <div class="hdr-wave-lbl">VAGUE</div>
+      <div class="hdr-wave-num" id="hdr-wave">1</div>
+    </div>
+    <div class="hdr-hp">
+      <div class="hdr-hp-lbl"><span>HP</span><span id="hdr-hp-txt">100 / 100</span></div>
+      <div class="hdr-hp-bar"><div class="hdr-hp-fill" id="hdr-hp-fill" style="width:100%"></div></div>
+    </div>
+    <div class="hdr-gold">⬡ <span id="hdr-gold">0</span></div>
+    <div class="hdr-score">SCORE: <span id="hdr-score">0</span></div>
+    <button class="btn-launch" id="btn-launch" onclick="endBuildPhase()" style="display:none">▶ LANCER LA VAGUE</button>
+  </div>
+
+  <!-- Arène plein écran -->
+  <div class="arena">
+    <canvas id="gameCanvas"></canvas>
+    <div class="wave-prog"><div class="wave-prog-fill" id="wave-prog"></div></div>
+  </div>
+
+  <!-- Onglet gauche -->
+  <div class="panel-tab tab-left" id="tab-left" onclick="togglePanel('left')">STATS</div>
+
+  <!-- Onglet pouvoirs -->
+  <div class="panel-tab tab-powers" id="tab-powers" onclick="togglePanel('powers')">⚡ PWR</div>
+
+  <!-- Panneau gauche : Stats -->
+  <div class="panel panel-left" id="panel-left">
+    <div class="panel-title">Statistiques</div>
+    <div class="stat-row"><span class="stat-lbl">ATQ</span><span class="stat-val" id="stat-atk">10</span></div>
+    <div class="stat-row"><span class="stat-lbl">DEF</span><span class="stat-val" id="stat-def">5</span></div>
+    <div class="stat-row"><span class="stat-lbl">VIT</span><span class="stat-val" id="stat-spd">5</span></div>
+    <div class="stat-row"><span class="stat-lbl">CRIT</span><span class="stat-val" id="stat-crit">5%</span></div>
+    <div class="stat-row"><span class="stat-lbl">MULTI CRIT</span><span class="stat-val" id="stat-critm">x1.5</span></div>
+    <div class="stat-row"><span class="stat-lbl">PORTÉE</span><span class="stat-val" id="stat-range">120</span></div>
+    <div class="stat-row"><span class="stat-lbl">ENNEMIS TUÉs</span><span class="stat-val" id="stat-kills">0</span></div>
+    <div class="stat-row"><span class="stat-lbl">VAGUES PASSÉES</span><span class="stat-val" id="stat-waves">0</span></div>
+
+    <br>
+    <div class="panel-title">Journal</div>
+    <div class="log-list" id="log-list"></div>
+  </div>
+
+  <!-- Onglet droit -->
+  <div class="panel-tab tab-right" id="tab-right" onclick="togglePanel('right')">RELIQUES</div>
+
+  <!-- Panneau droit : Reliques -->
+  <div class="panel panel-r" id="panel-right">
+    <div class="panel-title">Reliques (<span id="relic-count">0</span>)</div>
+    <div class="relic-list" id="relic-list">
+      <div style="font-size:0.35rem;color:var(--text2);margin-top:6px;">Aucune relique.<br>Survie pour en gagner.</div>
+    </div>
+  </div>
+  <!-- Panneau pouvoirs -->
+  <div class="panel-powers" id="panel-powers">
+    <div class="panel-title">Pouvoirs (<span id="power-count">0</span>)</div>
+    <div id="power-list">
+      <div style="font-size:0.35rem;color:var(--text2);margin-top:6px;">Aucun pouvoir.<br>Survie une vague !</div>
+    </div>
+  </div>
+</div>
+
+  <!-- Onglet construction -->
+  <div class="panel-tab tab-build" id="tab-build" onclick="togglePanel('build')">⚒ BUILD</div>
+
+  <!-- Panneau construction -->
+  <div class="panel panel-build" id="panel-build">
+    <div class="panel-title">Construction</div>
+    <div class="build-item" id="build-turret" onclick="selectBuild('turret')">
+      <span class="build-icon">🏹</span>
+      <div class="build-info">
+        <div class="build-name">Tourelle</div>
+        <div class="build-cost">⬡ 30</div>
+        <div class="build-desc">Tire sur les ennemis proches</div>
+      </div>
+    </div>
+    <div class="build-item" id="build-trap" onclick="selectBuild('trap')">
+      <span class="build-icon">💥</span>
+      <div class="build-info">
+        <div class="build-name">Piège</div>
+        <div class="build-cost">⬡ 15</div>
+        <div class="build-desc">Explose au contact • 3 uses</div>
+      </div>
+    </div>
+    <div class="build-item" id="build-wall" onclick="selectBuild('wall')">
+      <span class="build-icon">🧱</span>
+      <div class="build-info">
+        <div class="build-name">Mur</div>
+        <div class="build-cost">⬡ 10</div>
+        <div class="build-desc">Bloque le passage</div>
+      </div>
+    </div>
+    <div class="build-phase-hint" id="build-hint">
+      Disponible entre les vagues.<br>Marche sur 🟢 pour lancer.
+    </div>
+  </div>
+</div>
+
+<!-- ===== TOOLTIP SHOP ===== -->
+<div id="shop-tooltip" style="display:none;position:fixed;background:var(--panel);border:1px solid var(--border);padding:10px 14px;z-index:60;pointer-events:none;max-width:200px;">
+  <div id="shop-tt-rarity" style="font-size:0.48rem;letter-spacing:0.15em;text-transform:uppercase;margin-bottom:4px;"></div>
+  <div id="shop-tt-icon" style="font-size:1.5rem;margin-bottom:4px;"></div>
+  <div id="shop-tt-name" style="font-size:0.65rem;color:var(--text);margin-bottom:4px;"></div>
+  <div id="shop-tt-desc" style="font-size:0.5rem;color:var(--text2);line-height:1.6;margin-bottom:6px;"></div>
+  <div id="shop-tt-price" style="font-size:0.65rem;color:var(--gold);"></div>
+</div>
+
+<!-- ===== OVERLAY GAME OVER ===== -->
+<div id="overlay-gameover">
+  <div class="go-title">GAME OVER</div>
+  <div class="go-wave">Vague atteinte : <span id="go-wave">0</span> &nbsp;|&nbsp; Score : <span id="go-score">0</span></div>
+  <div class="go-save">
+    <div class="go-save-lbl">CODE DE SAUVEGARDE (copie ce code pour reprendre plus tard)</div>
+    <div class="go-save-code" id="go-save-code"></div>
+  </div>
+  <div class="go-btns">
+    <button class="btn" onclick="startGame()">▶ REJOUER</button>
+    <button class="btn btn-dim" onclick="goTitle()">⌂ MENU</button>
+  </div>
+</div>
+
+<!-- ===== OVERLAY LOAD ===== -->
+<div id="overlay-load">
+  <div class="load-title">CHARGER UNE PARTIE</div>
+  <textarea class="load-input" id="load-input" placeholder="Colle ton code de sauvegarde ici..."></textarea>
+  <div class="load-err" id="load-err">Code invalide ou corrompu.</div>
+  <div style="display:flex;gap:10px;">
+    <button class="btn" onclick="loadGame()">⟳ CHARGER</button>
+    <button class="btn btn-dim" onclick="hideLoad()">✕ ANNULER</button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// PANNEAUX GLISSANTS
+// ============================================================
+function togglePanel(side) {
+  if(side==='left') {
+    const open = document.getElementById('panel-left').classList.toggle('open');
+    document.getElementById('tab-left').classList.toggle('open', open);
+    document.getElementById('panel-powers').classList.remove('open');
+    document.getElementById('tab-powers').classList.remove('open');
+  } else if(side==='powers') {
+    const open = document.getElementById('panel-powers').classList.toggle('open');
+    document.getElementById('tab-powers').classList.toggle('open', open);
+    document.getElementById('panel-left').classList.remove('open');
+    document.getElementById('tab-left').classList.remove('open');
+  } else if(side==='build') {
+    const open = document.getElementById('panel-build').classList.toggle('open');
+    document.getElementById('tab-build').classList.toggle('open', open);
+    document.getElementById('panel-right').classList.remove('open');
+    document.getElementById('tab-right').classList.remove('open');
+  } else {
+    const open = document.getElementById('panel-right').classList.toggle('open');
+    document.getElementById('tab-right').classList.toggle('open', open);
+    document.getElementById('panel-build').classList.remove('open');
+    document.getElementById('tab-build').classList.remove('open');
+  }
+}
+
+// ============================================================
+// SYSTÈME DE CONSTRUCTION
+// ============================================================
+const CELL = 40;
+const BUILD_TYPES = {
+  turret: { icon:'🏹', cost:30, name:'Tourelle', range:150, fireRate:1.2, dmg:8, r:14 },
+  trap:   { icon:'💥', cost:15, name:'Piège',    radius:30, dmg:25, r:12, uses:3 },
+  wall:   { icon:'🧱', cost:10, name:'Mur',      w:CELL, h:CELL },
+};
+let buildings = [];
+let buildMode = false;
+let selectedBuild = null;
+let buildPreviewPos = null;
+
+function screenToGrid(sx, sy) {
+  const camX = canvas.width/2  - player.x;
+  const camY = canvas.height/2 - player.y;
+  const wx = sx - camX, wy = sy - camY;
+  return { gx:Math.floor(wx/CELL), gy:Math.floor(wy/CELL), wx:Math.floor(wx/CELL)*CELL, wy:Math.floor(wy/CELL)*CELL };
+}
+
+function selectBuild(type) {
+  if(!buildMode) return;
+  const def = BUILD_TYPES[type];
+  if(G.gold < def.cost) { addLog('❌ Pas assez d\'or !','bad'); return; }
+  // Toggle : reclique = désélectionne
+  if(selectedBuild === type) {
+    selectedBuild = null;
+    document.querySelectorAll('.build-item').forEach(el=>el.classList.remove('selected'));
+    canvas.style.cursor = 'default';
+    return;
+  }
+  selectedBuild = type;
+  document.querySelectorAll('.build-item').forEach(el=>el.classList.remove('selected'));
+  document.getElementById('build-'+type).classList.add('selected');
+  canvas.style.cursor = 'crosshair';
+}
+
+function startBuildPhase() {
+  buildMode = true; selectedBuild = null;
+  document.getElementById('btn-launch').style.display = 'block';
+  document.getElementById('tab-build').classList.add('build-active');
+  document.getElementById('panel-build').classList.add('open');
+  document.getElementById('tab-build').classList.add('open');
+  document.getElementById('panel-right').classList.remove('open');
+  document.getElementById('tab-right').classList.remove('open');
+  document.getElementById('build-hint').classList.add('active-phase');
+  document.getElementById('build-hint').innerHTML = 'Clique sur la grille bleue pour placer.<br>Reclique un bâtiment pour le supprimer (-50%)';
+  updateBuildCosts();
+  gameRunning = true;
+  canvas.addEventListener('mousemove', onBuildMouseMove);
+  canvas.addEventListener('click', onBuildClick);
+}
+
+function endBuildPhase() {
+  buildMode = false; selectedBuild = null; buildPreviewPos = null;
+  canvas.style.cursor = 'default';
+  document.getElementById('btn-launch').style.display = 'none';
+  document.getElementById('tab-build').classList.remove('build-active');
+  document.getElementById('build-hint').classList.remove('active-phase');
+  document.getElementById('build-hint').innerHTML = 'Disponible entre les vagues.';
+  document.querySelectorAll('.build-item').forEach(el=>el.classList.remove('selected'));
+  canvas.removeEventListener('mousemove', onBuildMouseMove);
+  canvas.removeEventListener('click', onBuildClick);
+  gameRunning = true;
+  nextWave();
+}
+
+function updateBuildCosts() {
+  for(const [type,def] of Object.entries(BUILD_TYPES)) {/* Lines 628-630 omitted */}
+}
+
+function onBuildMouseMove(e) {
+  const rect = canvas.getBoundingClientRect();
+  buildPreviewPos = screenToGrid(e.clientX-rect.left, e.clientY-rect.top);
+}
+
+function onBuildClick(e) {
+  const rect = canvas.getBoundingClientRect();
+  const pos = screenToGrid(e.clientX-rect.left, e.clientY-rect.top);
+  const bz = MAP.buildZone;
+
+  // Vérifier que la cellule est dans la zone de construction
+  const inZone = pos.wx >= bz.x && pos.wx+CELL <= bz.x+bz.w &&
+                 /* Lines 645-646 omitted */
+
+  // Reclique sur un bâtiment existant = suppression (dans ou hors zone)
+  const existing = buildings.findIndex(b=>b.gx===pos.gx&&b.gy===pos.gy);
+  /* Lines 649-670 omitted */
+}
+
+function updateBuildings(dt) {/* Lines 673-717 omitted */}
+</script>
+
+</body>
+</html>
